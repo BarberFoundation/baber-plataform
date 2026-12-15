@@ -3,7 +3,11 @@ import { Link } from 'react-router-dom';
 import { animate, stagger, split } from 'animejs';
 import { Scissors, Smartphone, Sparkles, Wand2 } from 'lucide-react';
 
-const MOBILE_APP_URL = import.meta.env.VITE_MOBILE_URL ?? 'http://localhost:8081';
+// Em produção o mobile precisa estar publicado e apontado por VITE_MOBILE_URL;
+// localhost só vale como fallback em desenvolvimento.
+const MOBILE_APP_URL =
+  import.meta.env.VITE_MOBILE_URL?.trim() ||
+  (import.meta.env.DEV ? 'http://localhost:8081' : null);
 
 export default function Hero() {
   const headlineRef = useRef<HTMLHeadingElement>(null);
@@ -126,15 +130,17 @@ export default function Hero() {
         >
           Começar agora
         </Link>
-        <a
-          href={MOBILE_APP_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-full border border-neutral-700 bg-neutral-900/70 px-8 py-4 text-lg font-semibold text-white transition-colors hover:border-orange-500 hover:text-orange-400"
-        >
-          <Smartphone className="h-5 w-5" aria-hidden="true" />
-          Abrir app mobile
-        </a>
+        {MOBILE_APP_URL && (
+          <a
+            href={MOBILE_APP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-full border border-neutral-700 bg-neutral-900/70 px-8 py-4 text-lg font-semibold text-white transition-colors hover:border-orange-500 hover:text-orange-400"
+          >
+            <Smartphone className="h-5 w-5" aria-hidden="true" />
+            Abrir app mobile
+          </a>
+        )}
       </div>
     </section>
   );
