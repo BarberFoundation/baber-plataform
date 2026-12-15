@@ -14,6 +14,7 @@ import { animate, stagger } from 'animejs';
 import { firebaseAuth } from '@/lib/firebase';
 import { apiFetch } from '@/lib/api';
 import { resolveTenantId } from '@/lib/tenant';
+import { USE_MOCKS } from '@/mocks/config';
 import { useAuthStore } from '@/store/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -115,6 +116,12 @@ export default function LoginPage() {
     e.preventDefault();
     setEmailLoading(true);
     try {
+      if (USE_MOCKS) {
+        const result = await exchangeIdToken(`mock-email-token:${email}`);
+        setAuth(result.accessToken, result.expiresIn, result.user);
+        void navigate('/app');
+        return;
+      }
       const credential = await signInWithEmailAndPassword(firebaseAuth, email, password);
       const idToken = await credential.user.getIdToken();
       const result = await exchangeIdToken(idToken);
@@ -130,6 +137,12 @@ export default function LoginPage() {
   async function handleGoogleSignIn() {
     setGoogleLoading(true);
     try {
+      if (USE_MOCKS) {
+        const result = await exchangeIdToken('mock-google-token');
+        setAuth(result.accessToken, result.expiresIn, result.user);
+        void navigate('/app');
+        return;
+      }
       const credential = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
       const idToken = await credential.user.getIdToken();
       const result = await exchangeIdToken(idToken);
@@ -144,9 +157,19 @@ export default function LoginPage() {
 
   async function handleSendCode(e: React.FormEvent) {
     e.preventDefault();
-    if (!recaptchaContainerRef.current) return;
     setPhoneLoading(true);
     try {
+      if (USE_MOCKS) {
+        const mockConfirmation = {
+          confirm: async () => ({
+            user: { getIdToken: async () => 'mock-phone-token' },
+          }),
+        } as unknown as ConfirmationResult;
+        setConfirmation(mockConfirmation);
+        toast.success('Código enviado por SMS.');
+        return;
+      }
+      if (!recaptchaContainerRef.current) return;
       if (!recaptchaVerifierRef.current) {
         recaptchaVerifierRef.current = new RecaptchaVerifier(firebaseAuth, recaptchaContainerRef.current, {
           size: 'invisible',

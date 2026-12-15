@@ -1,10 +1,15 @@
 import { useAuthStore } from '@/store/auth';
+import { USE_MOCKS } from '@/mocks/config';
+import { loadMockSession } from '@/mocks/auth-session';
 import type { User } from '@/lib/types';
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000/api/v1';
 
 export async function refreshToken(): Promise<string | null> {
   try {
+    // Em modo mock não existe cookie httpOnly: sem sessão salva, evita um 401
+    // desnecessário no console ao entrar numa rota protegida deslogado.
+    if (USE_MOCKS && !loadMockSession()) return null;
     const res = await fetch(`${API_URL}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',

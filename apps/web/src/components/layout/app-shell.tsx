@@ -29,6 +29,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { apiFetch } from '@/lib/api';
+import { USE_MOCKS } from '@/mocks/config';
+import { clearMockSession } from '@/mocks/auth-session';
 import type { AdminProfile } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -125,6 +127,7 @@ export default function AppShell() {
   });
 
   function handleLogout() {
+    if (USE_MOCKS) clearMockSession();
     clearAuth();
     void navigate('/login');
   }
