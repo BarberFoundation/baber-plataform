@@ -4,6 +4,8 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "framework": null,
   "rewrites": [
+    { "source": "/mobile", "destination": "/mobile/index.html" },
+    { "source": "/mobile/", "destination": "/mobile/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

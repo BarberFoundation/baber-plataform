@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import { animate, stagger, split } from 'animejs';
 import { Scissors, Smartphone, Sparkles, Wand2 } from 'lucide-react';
 
-// Em produção o mobile precisa estar publicado e apontado por VITE_MOBILE_URL;
-// localhost só vale como fallback em desenvolvimento.
+// Em produção o app mobile fica publicado no mesmo domínio em /mobile/
+// (cópia do build Flutter Web em public/mobile). Em dev, localhost:8081.
 const MOBILE_APP_URL =
   import.meta.env.VITE_MOBILE_URL?.trim() ||
-  (import.meta.env.DEV ? 'http://localhost:8081' : null);
+  (import.meta.env.DEV ? 'http://localhost:8081' : '/mobile/');
 
 export default function Hero() {
   const headlineRef = useRef<HTMLHeadingElement>(null);

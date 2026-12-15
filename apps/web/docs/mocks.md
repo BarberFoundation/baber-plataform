@@ -232,3 +232,23 @@ Base: `VITE_API_URL` (default `http://localhost:3000/api/v1`).
 6. Se precisar de dados iniciais novos, adicione ao `seedDb()` em `src/mocks/db.ts` e incremente a versão da chave `DB_KEY` se quiser invalidar bases antigas no `localStorage`.
 7. Rode `pnpm --filter web typecheck`, `pnpm --filter web lint`, `pnpm --filter web test` e `pnpm --filter web build`.
 
+---
+
+## 3. App mobile em `/mobile` (deploy único na Vercel)
+
+O botão **"Abrir app mobile"** da landing aponta para `/mobile/` em produção (em dev usa `http://localhost:8081`, ou `VITE_MOBILE_URL` se definido). Os arquivos ficam em `apps/web/public/mobile/`, copiados do build Flutter Web do `baber-mobile` e publicados no mesmo domínio da Vercel.
+
+Para regenerar após mudanças no app mobile (no repo `baber-mobile`):
+
+```bash
+flutter build web --release --no-wasm-dry-run --base-href /mobile/
+```
+
+Depois copie para `baber-plataform/apps/web/public/mobile/` apenas os arquivos usados pelo renderer CanvasKit (o build completo tem ~40 MB por causa de `skwasm`/`wimp` e `.symbols`, que não são usados com `--no-wasm-dry-run`):
+
+- `index.html`, `flutter_bootstrap.js`, `main.dart.js`, `manifest.json`, `version.json`, `favicon.png`
+- `assets/` e `icons/`
+- `canvaskit/canvaskit.js` e `canvaskit/canvaskit.wasm`
+
+O `vercel.json` tem a rewrite `/mobile` → `/mobile/index.html` antes do fallback da SPA, e arquivos estáticos existentes têm prioridade sobre rewrites.
+
