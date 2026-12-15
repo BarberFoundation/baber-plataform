@@ -23,6 +23,18 @@ describe('Hero', () => {
     );
   });
 
+  it('renders a link to open the mobile app in a new tab', () => {
+    render(
+      <MemoryRouter>
+        <Hero />
+      </MemoryRouter>,
+    );
+    const mobileLink = screen.getByRole('link', { name: /abrir app mobile/i });
+    expect(mobileLink).toHaveAttribute('href', 'http://localhost:8081');
+    expect(mobileLink).toHaveAttribute('target', '_blank');
+    expect(mobileLink).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+
   it('renders three floating decorative icons', () => {
     render(
       <MemoryRouter>
