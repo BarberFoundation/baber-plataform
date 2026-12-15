@@ -109,3 +109,126 @@ Este documento mapeia todos os pontos de acesso ao backend em `apps/web` e descr
 - Não há `axios`, `ky`, `tRPC`, GraphQL, WebSocket nem SSE em `apps/web`.
 - Todo IO HTTP passa por `fetch` direto/`apiFetch`; o estado de servidor usa TanStack Query.
 - Webhooks/pagamentos/notificações do backend não são consumidos pelo admin web.
+
+---
+
+## 2. Camada de mocks (MSW)
+
+O `apps/web` é uma SPA Vite, então a camada de mocks usa **MSW no browser** (`msw/browser` + service worker público em `apps/web/public/mockServiceWorker.js`). Não há SSR, portanto não é necessário o setup Node do MSW no app.
+
+- Entrada: `src/main.tsx` inicia o worker antes de renderizar quando `USE_MOCKS` é verdadeiro.
+- Handlers: `src/mocks/handlers/*.ts`, registrados em `src/mocks/handlers/index.ts`.
+- Config/flag: `src/mocks/config.ts`.
+- Latência artificial: `mockLatency()` em `src/mocks/http.ts` adiciona 100–300 ms em toda requisição mockada.
+- Persistência de dados: `src/mocks/db.ts` mantém a base em `localStorage` na chave `baber-mock-db-v1` (com cache em memória). Mutações (criar/editar/desativar, confirmar/cancelar/concluir, atualizar perfil/configurações, convidar membro) alteram a base e refletem imediatamente nas queries e após reload.
+- As respostas preservam os contratos de `src/lib/types.ts` e o comportamento de status do `apps/api` (201 em creates quando aplicável, 204 em deletes/deactivates, 400/401/404 em erros).
+- Relatórios são calculados a partir dos próprios dados mockados (agendamentos/serviços/barbeiros), incluindo ocupação, ranking, faturamento, novos vs. recorrentes e inativos.
+
+### Como ativar / desativar
+
+Defina `VITE_USE_MOCKS` no `.env` / `.env.local` de `apps/web` (exemplos em `apps/web/.env.example` e `apps/web/.env.local.example`):
+
+```env
+# true  -> usa MSW, sem chamar apps/api nem Firebase
+# false -> chama o backend real
+VITE_USE_MOCKS=true
+```
+
+Regras de default (`src/mocks/config.ts`):
+
+- `VITE_USE_MOCKS=true` → mocks ativos.
+- `VITE_USE_MOCKS=false` → backend real.
+- Sem a variável: mocks ativos em dev (`import.meta.env.DEV`) e desativados em produção e em testes (`MODE=test`).
+
+Reinicie o servidor de dev após alterar a variável:
+
+```bash
+pnpm --filter web dev
+```
+
+Para voltar ao backend real: `VITE_USE_MOCKS=false` e reinicie.
+
+### Credenciais mock
+
+Com `VITE_USE_MOCKS=true`, o login não depende do Firebase nem do `apps/api`:
+
+- **E-mail/senha:** qualquer combinação de e-mail e senha não vazios é aceita.
+- **Google:** o botão “Continuar com Google” autentica imediatamente sem popup.
+- **Telefone:** qualquer telefone gera um “SMS” mock; qualquer código confirma.
+- **Sessão mock:** usuário `user-mock-admin`, tenant `tenant-barbearia-do-amigo`, role `ADMIN`, barbearia “Barbearia do Amigo”.
+- **Tenant slug:** usa `VITE_TENANT_SLUG` se definido; fallback `barbearia-do-amigo`.
+- **Persistência:** `localStorage['baber-mock-session']` guarda sessão/tokens/usuário mock; `localStorage['baber-auth']` continua sendo o store Zustand do app. O guard `ProtectedRoute` chama `POST /auth/refresh`, que valida a sessão mock. Logout limpa `baber-mock-session` e o store, e o guard redireciona para `/login`.
+- Para zerar dados e sessão: limpar as chaves `baber-mock-db-v1` e `baber-mock-session` do `localStorage` (ou usar o DevTools → Application → Local Storage).
+
+### Rotas mockadas
+
+Base: `VITE_API_URL` (default `http://localhost:3000/api/v1`).
+
+| Método | Rota | Descrição / status |
+| --- | --- | --- |
+| POST | `/auth/admin/exchange` | Cria sessão mock e retorna `{ accessToken, expiresIn, user }` (200). |
+| POST | `/auth/refresh` | Renova token se a sessão mock existir; 401 se ausente/expirada. |
+| POST | `/auth/logout` | Remove sessão mock (204). |
+| GET | `/auth/sessions` | Lista sessões mock, marcando a atual (200). |
+| DELETE | `/auth/sessions/:id` | Encerra sessão individual (204). |
+| DELETE | `/auth/sessions` | Encerra todas as outras sessões (204). |
+| GET | `/tenants/:slug` | Resolve tenant mock (`barbearia-do-amigo`); 404 para outro slug. |
+| GET | `/tenants/me` | Configurações da barbearia (200). |
+| PATCH | `/tenants/me` | Atualiza nome/telefone/endereço/logo/horários (200). |
+| GET | `/me` | Perfil do admin mock (200). |
+| PATCH | `/me` | Atualiza nome/telefone do perfil (200). |
+| GET | `/barbers/admin?includeInactive=` | Lista barbeiros, filtrando inativos quando `false` (200). |
+| POST | `/barbers` | Cria barbeiro (201). |
+| PUT | `/barbers/:id` | Atualiza nome/telefone (200). |
+| PATCH | `/barbers/:id/deactivate` | Desativa barbeiro (204). |
+| GET | `/services/admin?includeInactive=` | Lista serviços, filtrando inativos quando `false`/ausente (200). |
+| POST | `/services` | Cria serviço (201). |
+| PUT | `/services/:id` | Atualiza serviço (200). |
+| PATCH | `/services/:id/deactivate` | Desativa serviço (204). |
+| GET | `/appointments` | Lista agendamentos com filtros `date`, `barberId`, `status` (200). |
+| PATCH | `/appointments/:id/confirm` | PENDING → CONFIRMED (204). |
+| PATCH | `/appointments/:id/cancel` | Cancela agendamento não concluído (204). |
+| PATCH | `/appointments/:id/complete` | CONFIRMED → COMPLETED (204). |
+| GET | `/loyalty/club-subscription/tiers` | Lista planos do clube (200). |
+| POST | `/loyalty/club-subscription/tiers` | Cria plano (201). |
+| PUT | `/loyalty/club-subscription/tiers/:id` | Atualiza plano (200). |
+| PATCH | `/loyalty/club-subscription/tiers/:id/deactivate` | Desativa plano (204). |
+| GET | `/team-members` | Lista membros da equipe (200). |
+| POST | `/team-members/invite` | Convida membro (201). |
+| PATCH | `/team-members/:id/deactivate` | Desativa membro (204). |
+| GET | `/reports/revenue?from=&to=` | Faturamento por dia/serviço/barbeiro (200; 400 para range inválido). |
+| GET | `/reports/occupancy?from=&to=` | Ocupação, heatmap e cancelamentos (200). |
+| GET | `/reports/barbers/ranking?from=&to=` | Ranking de barbeiros (200). |
+| GET | `/reports/clients/new-returning?from=&to=` | Novos vs. recorrentes (200). |
+| GET | `/reports/clients/inactive?days=30\|60\|90` | Clientes inativos (200; 400 para dias inválidos). |
+
+### Decisões conservadoras
+
+- `POST /auth/admin/exchange` aceita qualquer payload (`idToken`/`tenantId`) e gera sessão de admin; não há validação de credenciais no modo mock.
+- `POST /auth/refresh` retorna 401 quando não há `baber-mock-session` (espelhando o backend sem cookie), mas o client `refreshToken()` evita a chamada quando não há sessão mock para não gerar ruído no console ao redirecionar rota protegida.
+- Transições de agendamento são validadas de forma conservadora (só confirma PENDING, só conclui CONFIRMED, não cancela COMPLETED/CANCELLED). O backend pode ter regras adicionais de negócio não replicadas.
+- As sessões mock vêm semeadas com uma sessão atual e uma sessão antiga; logins adicionais acrescentam sessões na lista.
+- `TenantSettings.logoUrl` e campos opcionais usam `string | null` conforme `src/lib/types.ts`.
+- Relatórios usam apenas agendamentos `COMPLETED` para faturamento/novos-recorrentes e ignoram `CANCELLED` em minutos agendados/heatmap, seguindo o repositório de reporting do backend.
+
+### Como adicionar novos handlers
+
+1. Crie (ou edite) um módulo em `src/mocks/handlers/`, por exemplo `src/mocks/handlers/notifications.ts`.
+2. Importe `http` de `msw` e os helpers de `../http`:
+   ```ts
+   import { http } from 'msw';
+   import { apiUrl, jsonResponse, mockLatency, errorResponse } from '../http';
+
+   export const notificationHandlers = [
+     http.get(apiUrl('/notifications'), async () => {
+       await mockLatency();
+       return jsonResponse([]);
+     }),
+   ];
+   ```
+3. Use os tipos de `@/lib/types` (ou crie o tipo no handler se a rota ainda não tiver tipo no web, documentando aqui).
+4. Para ler dados persistidos use `getDb()`/`updateDb((db) => { ... })` de `../db`; para respostas sem corpo use `noContent()`; para erros use `errorResponse(status, 'mensagem')`.
+5. Registre o array em `src/mocks/handlers/index.ts` (espalhe `...notificationHandlers`).
+6. Se precisar de dados iniciais novos, adicione ao `seedDb()` em `src/mocks/db.ts` e incremente a versão da chave `DB_KEY` se quiser invalidar bases antigas no `localStorage`.
+7. Rode `pnpm --filter web typecheck`, `pnpm --filter web lint`, `pnpm --filter web test` e `pnpm --filter web build`.
+
