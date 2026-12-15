@@ -4,8 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ProfilePage from '../profile';
 import { apiFetch } from '@/lib/api';
 import { reauthenticateWithCredential, updatePassword } from 'firebase/auth';
-import { firebaseAuth } from '@/lib/firebase';
 import type { AdminProfile, Session } from '@/lib/types';
+
+const { mockFirebaseAuth } = vi.hoisted(() => ({
+  mockFirebaseAuth: {
+    currentUser: { providerData: [{ providerId: 'password' }], email: 'admin@example.com' },
+  },
+}));
 
 vi.mock('@/lib/api', () => ({
   apiFetch: vi.fn(),
@@ -16,7 +21,8 @@ vi.mock('sonner', () => ({
 }));
 
 vi.mock('@/lib/firebase', () => ({
-  firebaseAuth: { currentUser: { providerData: [{ providerId: 'password' }], email: 'admin@example.com' } },
+  getFirebaseAuth: () => mockFirebaseAuth,
+  isFirebaseConfigured: true,
 }));
 
 vi.mock('firebase/auth', () => ({
@@ -195,15 +201,13 @@ describe('ProfilePage — change password card', () => {
   });
 
   it('hides the password card when the user has no password provider', async () => {
-    const original = firebaseAuth.currentUser;
-    // @ts-expect-error -- mocked object in tests, not a real Firebase User
-    firebaseAuth.currentUser = { providerData: [{ providerId: 'google.com' }], email: 'admin@example.com' };
+    const original = mockFirebaseAuth.currentUser;
+    mockFirebaseAuth.currentUser = { providerData: [{ providerId: 'google.com' }], email: 'admin@example.com' };
 
     renderPage();
     await screen.findByText('Sessões ativas');
     expect(screen.queryByText('Trocar senha')).not.toBeInTheDocument();
 
-    // @ts-expect-error -- restore for subsequent tests
-    firebaseAuth.currentUser = original;
+    mockFirebaseAuth.currentUser = original;
   });
 });

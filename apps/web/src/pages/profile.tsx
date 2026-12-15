@@ -9,7 +9,8 @@ import {
   reauthenticateWithCredential,
   updatePassword,
 } from 'firebase/auth';
-import { firebaseAuth } from '@/lib/firebase';
+import { getFirebaseAuth, isFirebaseConfigured } from '@/lib/firebase';
+import { USE_MOCKS } from '@/mocks/config';
 import { apiFetch } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -121,13 +122,19 @@ function passwordErrorMessage(err: unknown): string {
 
 function ChangePasswordCard() {
   const qc = useQueryClient();
-  const [firebaseUser, setFirebaseUser] = useState(firebaseAuth.currentUser);
+  const canUseFirebase = !USE_MOCKS && isFirebaseConfigured;
+  const [firebaseUser, setFirebaseUser] = useState(() =>
+    canUseFirebase ? getFirebaseAuth().currentUser : null,
+  );
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => onAuthStateChanged(firebaseAuth, setFirebaseUser), []);
+  useEffect(() => {
+    if (!canUseFirebase) return;
+    return onAuthStateChanged(getFirebaseAuth(), setFirebaseUser);
+  }, [canUseFirebase]);
 
   const hasPasswordProvider =
     firebaseUser?.providerData.some((p) => p.providerId === 'password') ?? false;

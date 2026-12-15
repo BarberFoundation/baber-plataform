@@ -28,7 +28,10 @@ vi.mock('animejs', () => ({
   stagger: vi.fn(() => 0),
 }));
 
-vi.mock('@/lib/firebase', () => ({ firebaseAuth: {} }));
+vi.mock('@/lib/firebase', () => ({
+  getFirebaseAuth: () => ({}),
+  isFirebaseConfigured: true,
+}));
 vi.mock('@/lib/tenant', () => ({ resolveTenantId: vi.fn().mockResolvedValue('tenant-1') }));
 vi.mock('@/lib/api', () => ({
   apiFetch: vi.fn().mockResolvedValue({

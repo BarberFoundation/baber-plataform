@@ -11,7 +11,7 @@ import {
 import { toast } from 'sonner';
 import { Scissors } from 'lucide-react';
 import { animate, stagger } from 'animejs';
-import { firebaseAuth } from '@/lib/firebase';
+import { getFirebaseAuth } from '@/lib/firebase';
 import { apiFetch } from '@/lib/api';
 import { resolveTenantId } from '@/lib/tenant';
 import { USE_MOCKS } from '@/mocks/config';
@@ -122,7 +122,7 @@ export default function LoginPage() {
         void navigate('/app');
         return;
       }
-      const credential = await signInWithEmailAndPassword(firebaseAuth, email, password);
+      const credential = await signInWithEmailAndPassword(getFirebaseAuth(), email, password);
       const idToken = await credential.user.getIdToken();
       const result = await exchangeIdToken(idToken);
       setAuth(result.accessToken, result.expiresIn, result.user);
@@ -143,7 +143,7 @@ export default function LoginPage() {
         void navigate('/app');
         return;
       }
-      const credential = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
+      const credential = await signInWithPopup(getFirebaseAuth(), new GoogleAuthProvider());
       const idToken = await credential.user.getIdToken();
       const result = await exchangeIdToken(idToken);
       setAuth(result.accessToken, result.expiresIn, result.user);
@@ -170,12 +170,13 @@ export default function LoginPage() {
         return;
       }
       if (!recaptchaContainerRef.current) return;
+      const auth = getFirebaseAuth();
       if (!recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(firebaseAuth, recaptchaContainerRef.current, {
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
           size: 'invisible',
         });
       }
-      const result = await signInWithPhoneNumber(firebaseAuth, phone, recaptchaVerifierRef.current);
+      const result = await signInWithPhoneNumber(auth, phone, recaptchaVerifierRef.current);
       setConfirmation(result);
       toast.success('Código enviado por SMS.');
     } catch (err) {
